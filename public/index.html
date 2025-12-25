@@ -46,6 +46,7 @@
             text-align: center;
             background: linear-gradient(to right, #818cf8, #c084fc);
             -webkit-background-clip: text;
+            background-clip: text;
             -webkit-text-fill-color: transparent;
         }
 
@@ -200,19 +201,32 @@
         const statusDiv = document.getElementById('status');
         const tokenList = document.getElementById('tokenList');
 
-        // Fetch tokens from server on load
+        // Fetch tokens from server
         async function loadTokens() {
+            const apiKey = document.getElementById('apiKey').value.trim();
+            if (!apiKey) return;
+
             try {
-                const response = await fetch('/tokens');
+                const response = await fetch('/tokens', {
+                    headers: { 'x-api-key': apiKey }
+                });
+
+                if (response.status === 401) {
+                    console.warn("Invalid API Key for loading tokens");
+                    return;
+                }
+
                 const tokens = await response.json();
-                // Show AppId in the datalist label
                 tokenList.innerHTML = tokens.map(t => `<option value="${t.token}">${t.appId}</option>`).join('');
             } catch (err) {
                 console.error("Failed to load tokens");
             }
         }
-        loadTokens();
-        setInterval(loadTokens, 5000); // Refresh list every 5s
+
+        // Refresh list every 5s if possible
+        setInterval(loadTokens, 5000);
+        // Also trigger on typing
+        document.getElementById('apiKey').addEventListener('input', loadTokens);
 
         sendBtn.addEventListener('click', async () => {
             const token = document.getElementById('token').value.trim();
