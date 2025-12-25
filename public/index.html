@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Push SDK Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg: #0f172a;
+            --card-bg: #1e293b;
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+            --success: #22c55e;
+            --error: #ef4444;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            padding: 2.5rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            width: 100%;
+            max-width: 500px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        h1 {
+            font-size: 1.875rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            text-align: center;
+            background: linear-gradient(to right, #818cf8, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            text-align: center;
+            margin-bottom: 2rem;
+            font-size: 0.875rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+
+        input,
+        textarea {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            background-color: rgba(15, 23, 42, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 0.75rem;
+            color: var(--text);
+            font-family: inherit;
+            font-size: 1rem;
+            box-sizing: border-box;
+            transition: all 0.2s;
+        }
+
+        input:focus,
+        textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        button {
+            width: 100%;
+            padding: 0.75rem;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 0.75rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-top: 1rem;
+        }
+
+        button:hover {
+            background-color: var(--primary-hover);
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        #status {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            font-size: 0.875rem;
+            text-align: center;
+            display: none;
+        }
+
+        #status.success {
+            display: block;
+            background-color: rgba(34, 197, 94, 0.1);
+            color: var(--success);
+            border: 1px solid rgba(34, 197, 94, 0.2);
+        }
+
+        #status.error {
+            display: block;
+            background-color: rgba(239, 68, 68, 0.1);
+            color: var(--error);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+        }
+
+        .loader {
+            display: none;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>Push SDK Console</h1>
+        <p class="subtitle">Enter device token and message content</p>
+
+        <div class="form-group">
+            <label for="apiKey">Dashboard API Key</label>
+            <input type="password" id="apiKey" placeholder="Enter your secret key...">
+        </div>
+
+        <div class="form-group">
+            <label for="token">Select Device / Paste Token</label>
+            <input type="text" id="token" list="tokenList" placeholder="Select or paste token...">
+            <datalist id="tokenList"></datalist>
+        </div>
+
+        <div class="form-group">
+            <label for="title">Notification Title</label>
+            <input type="text" id="title" placeholder="Hello from SDK!">
+        </div>
+
+        <div class="form-group">
+            <label for="body">Message Body</label>
+            <textarea id="body" placeholder="This is a test notification."></textarea>
+        </div>
+
+        <button id="sendBtn">
+            <span id="btnText">Send Push Notification</span>
+            <div class="loader" id="loader"></div>
+        </button>
+
+        <div id="status"></div>
+    </div>
+
+    <script>
+        const sendBtn = document.getElementById('sendBtn');
+        const btnText = document.getElementById('btnText');
+        const loader = document.getElementById('loader');
+        const statusDiv = document.getElementById('status');
+        const tokenList = document.getElementById('tokenList');
+
+        // Fetch tokens from server on load
+        async function loadTokens() {
+            try {
+                const response = await fetch('/tokens');
+                const tokens = await response.json();
+                // Show AppId in the datalist label
+                tokenList.innerHTML = tokens.map(t => `<option value="${t.token}">${t.appId}</option>`).join('');
+            } catch (err) {
+                console.error("Failed to load tokens");
+            }
+        }
+        loadTokens();
+        setInterval(loadTokens, 5000); // Refresh list every 5s
+
+        sendBtn.addEventListener('click', async () => {
+            const token = document.getElementById('token').value.trim();
+            const title = document.getElementById('title').value.trim();
+            const body = document.getElementById('body').value.trim();
+            const apiKey = document.getElementById('apiKey').value.trim();
+
+            if (!token || !title || !body || !apiKey) {
+                showStatus('Please fill in all fields (including API Key)', 'error');
+                return;
+            }
+
+            // UI Feedback
+            sendBtn.disabled = true;
+            btnText.style.display = 'none';
+            loader.style.display = 'block';
+            statusDiv.style.display = 'none';
+
+            try {
+                const response = await fetch('/send-notification', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-api-key': apiKey
+                    },
+                    body: JSON.stringify({ token, title, body })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    showStatus('Success! Notification sent.', 'success');
+                } else {
+                    showStatus('Error: ' + result.error, 'error');
+                }
+            } catch (err) {
+                showStatus('Connection failed. Is the server running?', 'error');
+            } finally {
+                sendBtn.disabled = false;
+                btnText.style.display = 'block';
+                loader.style.display = 'none';
+            }
+        });
+
+        function showStatus(msg, type) {
+            statusDiv.textContent = msg;
+            statusDiv.className = type;
+            statusDiv.style.display = 'block';
+        }
+    </script>
+</body>
+
+</html>
